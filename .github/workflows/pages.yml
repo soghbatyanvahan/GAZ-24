@@ -1,0 +1,52 @@
+name: Deploy Gaz-24.com
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Build static game site
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path("yerevan-city-game (2).bat").read_text(encoding="utf-8")
+          marker = "##HTML##"
+          if source.count(marker) != 1:
+              raise SystemExit("Expected one embedded HTML marker")
+          site = Path("site")
+          site.mkdir(exist_ok=True)
+          (site / "index.html").write_text(source.split(marker, 1)[1].lstrip(), encoding="utf-8")
+          (site / "CNAME").write_text("Gaz-24.com\n", encoding="ascii")
+          PY
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Deploy Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
